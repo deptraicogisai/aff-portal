@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AffNetwork
 
-## Getting Started
+Affiliate network tracking platform inspired by TUNE/HasOffers — built with Next.js.
 
-First, run the development server:
+## Features (MVP)
+
+- **3 portals**: Network Admin · Affiliate · Advertiser
+- **Offer management**: CPA/CPC/CPI/CPS/CPL, caps, approval, geo tags
+- **Affiliate access**: approve / block per offer, custom payouts
+- **Tracking**: `/click` redirect + `/postback` S2S conversions
+- **Macros**: `{transaction_id}`, `{affiliate_id}`, `{offer_id}`, `{sub1}`…
+- **Reports**: by offer / affiliate with revenue, payout, profit
+- **Conversion workflow**: approve / reject
+
+## Quick start
 
 ```bash
+npm install
+npx prisma migrate dev
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Demo accounts (password: `password123`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Role | Email |
+|------|-------|
+| Network | `admin@affnetwork.local` |
+| Affiliate | `aff@traffic.test` |
+| Advertiser | `adv@acme.test` |
 
-## Learn More
+## Tracking API
 
-To learn more about Next.js, take a look at the following resources:
+### Click
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+GET /click?offer_id=OFFER_ID&affiliate_id=AFFILIATE_ID&sub1=source
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Records a click and 302-redirects to the offer URL with macros replaced.
 
-## Deploy on Vercel
+### Postback (S2S)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+GET /postback?transaction_id=txn_xxx&amount=99.00
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Or cookieless:
+
+```
+GET /postback?offer_id=...&affiliate_id=...&amount=99.00
+```
+
+Response:
+
+```json
+{ "status": 1, "event_id": "...", "payout": 25, "revenue": 40 }
+```
+
+## Stack
+
+- Next.js 16 (App Router) + TypeScript + Tailwind CSS 4
+- Prisma + SQLite (swap `DATABASE_URL` to PostgreSQL for production)
+- Cookie JWT auth (jose + bcryptjs)
+
+## Project structure
+
+```
+src/app/
+  network/      # Network admin portal
+  affiliate/    # Publisher portal
+  advertiser/   # Advertiser portal
+  click/        # Tracking click endpoint
+  postback/     # Conversion postback
+prisma/         # Schema + seed
+```
+
+## Next steps (roadmap)
+
+1. PostgreSQL + Redis for production scale
+2. Goals / multi-event, geo targeting engine
+3. Affiliate invoices & payment integrations
+4. Public HasOffers-compatible Network/Affiliate API
+5. Dedicated tracking edge service + ClickHouse reporting

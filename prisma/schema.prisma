@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  NETWORK
+  AFFILIATE
+  ADVERTISER
+}
+
+enum AccountStatus {
+  ACTIVE
+  PENDING
+  BLOCKED
+  DELETED
+}
+
+enum OfferStatus {
+  ACTIVE
+  PAUSED
+  PENDING
+  DELETED
+}
+
+enum PayoutType {
+  CPA
+  CPC
+  CPI
+  CPS
+  CPL
+}
+
+enum ApprovalStatus {
+  APPROVED
+  PENDING
+  REJECTED
+  BLOCKED
+}
+
+enum ConversionStatus {
+  APPROVED
+  PENDING
+  REJECTED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  firstName    String
+  lastName     String
+  role         UserRole
+  status       AccountStatus @default(ACTIVE)
+  affiliateId  String?
+  advertiserId String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  affiliate    Affiliate?  @relation(fields: [affiliateId], references: [id])
+  advertiser   Advertiser? @relation(fields: [advertiserId], references: [id])
+}
+
+model Advertiser {
+  id          String        @id @default(cuid())
+  name        String
+  company     String?
+  email       String
+  status      AccountStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  users       User[]
+  offers      Offer[]
+}
+
+model Affiliate {
+  id          String        @id @default(cuid())
+  name        String
+  company     String?
+  email       String
+  status      AccountStatus @default(ACTIVE)
+  tier        String        @default("default")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  users            User[]
+  offerAccess      AffiliateOffer[]
+  clicks           Click[]
+  conversions      Conversion[]
+  paymentMethod    String?
+  paymentDetails   String?
+}
+
+model Offer {
+  id              String       @id @default(cuid())
+  name            String
+  description     String?
+  advertiserId    String
+  status          OfferStatus  @default(PENDING)
+  payoutType      PayoutType   @default(CPA)
+  defaultPayout   Float        @default(0)
+  defaultRevenue  Float        @default(0)
+  previewUrl      String?
+  offerUrl        String
+  currency        String       @default("USD")
+  conversionCap   Int?
+  dailyConversionCap Int?
+  isPublic        Boolean      @default(true)
+  requireApproval Boolean      @default(false)
+  countries       String       @default("") // comma-separated ISO codes
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  advertiser      Advertiser   @relation(fields: [advertiserId], references: [id])
+  affiliateAccess AffiliateOffer[]
+  clicks          Click[]
+  conversions     Conversion[]
+  goals           Goal[]
+}
+
+model Goal {
+  id          String     @id @default(cuid())
+  offerId     String
+  name        String
+  payout      Float      @default(0)
+  revenue     Float      @default(0)
+  payoutType  PayoutType @default(CPA)
+  isDefault   Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+
+  offer       Offer      @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  conversions Conversion[]
+}
+
+model AffiliateOffer {
+  id           String         @id @default(cuid())
+  affiliateId  String
+  offerId      String
+  status       ApprovalStatus @default(PENDING)
+  customPayout Float?
+  customRevenue Float?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  affiliate    Affiliate      @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  offer        Offer          @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@unique([affiliateId, offerId])
+}
+
+model Click {
+  id            String   @id @default(cuid())
+  transactionId String   @unique
+  offerId       String
+  affiliateId   String
+  ip            String?
+  userAgent     String?
+  referer       String?
+  country       String?
+  sub1          String?
+  sub2          String?
+  sub3          String?
+  sub4          String?
+  sub5          String?
+  createdAt     DateTime @default(now())
+
+  offer         Offer    @relation(fields: [offerId], references: [id])
+  affiliate     Affiliate @relation(fields: [affiliateId], references: [id])
+  conversions   Conversion[]
+}
+
+model Conversion {
+  id            String           @id @default(cuid())
+  eventId       String           @unique @default(cuid())
+  clickId       String?
+  offerId       String
+  affiliateId   String
+  goalId        String?
+  status        ConversionStatus @default(APPROVED)
+  payout        Float            @default(0)
+  revenue       Float            @default(0)
+  saleAmount    Float?
+  ip            String?
+  userAgent     String?
+  country       String?
+  sub1          String?
+  sub2          String?
+  sub3          String?
+  sub4          String?
+  sub5          String?
+  note          String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  click         Click?           @relation(fields: [clickId], references: [id])
+  offer         Offer            @relation(fields: [offerId], references: [id])
+  affiliate     Affiliate        @relation(fields: [affiliateId], references: [id])
+  goal          Goal?            @relation(fields: [goalId], references: [id])
+}
+
+model NetworkSetting {
+  id            String @id @default("default")
+  networkName   String @default("AffNetwork")
+  brandEmail    String @default("support@affnetwork.local")
+  trackingDomain String @default("localhost:3000")
+}
